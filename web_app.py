@@ -277,4 +277,8 @@ def c4_move():
 
 
 if __name__ == '__main__':
+    import threading, webbrowser
+    threading.Timer(1.2, lambda: webbrowser.open('http://localhost:5000')).start()
+    print("\n  Opening http://localhost:5000 in your browser...")
+    print("  Press Ctrl+C to stop the server.\n")
     app.run(debug=False, port=5000)
