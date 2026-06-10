@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>RL Game Arena</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0d0d1a;
+    color: #e0e0e0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+  }
+
+  .title {
+    font-size: 3rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, #4fc3f7 0%, #ab47bc 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -1px;
+  }
+
+  .subtitle {
+    color: #555;
+    font-size: 1rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .cards {
+    display: flex;
+    gap: 2rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .card {
+    background: #13132b;
+    border: 1px solid #252545;
+    border-radius: 20px;
+    padding: 2.5rem 3.5rem;
+    text-align: center;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+    min-width: 200px;
+  }
+
+  .card:hover {
+    transform: translateY(-6px);
+    border-color: #4fc3f7;
+    box-shadow: 0 8px 40px rgba(79, 195, 247, 0.18);
+  }
+
+  .card-icon {
+    font-size: 3.5rem;
+    margin-bottom: 1rem;
+    line-height: 1;
+  }
+
+  .card h2 {
+    font-size: 1.4rem;
+    margin-bottom: 0.4rem;
+    color: #eee;
+  }
+
+  .card p {
+    color: #555;
+    font-size: 0.85rem;
+  }
+
+  .footer {
+    margin-top: 3rem;
+    color: #333;
+    font-size: 0.78rem;
+  }
+</style>
+</head>
+<body>
+
+<h1 class="title">RL Game Arena</h1>
+<p class="subtitle">Play against a self-trained reinforcement learning agent</p>
+
+<div class="cards">
+  <a class="card" href="/tictactoe">
+    <div class="card-icon">✕○</div>
+    <h2>Tic-Tac-Toe</h2>
+    <p>3 × 3 · Classic</p>
+  </a>
+  <a class="card" href="/connect4">
+    <div class="card-icon">⬡⬡</div>
+    <h2>Connect 4</h2>
+    <p>6 × 7 · Strategy</p>
+  </a>
+</div>
+
+<p class="footer">DQN self-play agents trained with PyTorch</p>
+
+</body>
+</html>

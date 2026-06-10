@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tic-Tac-Toe · RL Game Arena</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0d0d1a;
+    color: #e0e0e0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.4rem;
+  }
+
+  /* ---- Overlay ---- */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(5, 5, 20, 0.88);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 50;
+    backdrop-filter: blur(4px);
+  }
+  .modal {
+    background: #13132b;
+    border: 1px solid #2a2a50;
+    border-radius: 20px;
+    padding: 3rem 3.5rem;
+    text-align: center;
+    max-width: 380px;
+    width: 90%;
+  }
+  .modal h2 { font-size: 1.7rem; margin-bottom: .4rem; }
+  .modal p  { color: #666; margin-bottom: 2rem; font-size: .9rem; }
+  .btn-row  { display: flex; gap: 1rem; justify-content: center; }
+
+  /* ---- Buttons ---- */
+  .btn {
+    padding: .65rem 1.6rem;
+    border: none; border-radius: 10px;
+    cursor: pointer; font-size: .95rem; font-weight: 600;
+    transition: transform .15s, box-shadow .15s;
+    text-decoration: none; display: inline-block;
+  }
+  .btn-blue {
+    background: linear-gradient(135deg, #4fc3f7, #0288d1);
+    color: #fff;
+  }
+  .btn-blue:hover { transform: translateY(-2px); box-shadow: 0 4px 18px rgba(79,195,247,.35); }
+  .btn-ghost {
+    background: #1e1e3a; color: #aaa;
+    border: 1px solid #2a2a4a;
+  }
+  .btn-ghost:hover { background: #2a2a4a; color: #ddd; }
+
+  /* ---- Header ---- */
+  header {
+    display: flex; align-items: center; gap: .8rem;
+    width: 100%; max-width: 380px;
+  }
+  header h1 { font-size: 1.5rem; flex: 1; }
+  .back { color: #555; text-decoration: none; font-size: .85rem; }
+  .back:hover { color: #4fc3f7; }
+
+  /* ---- Badges ---- */
+  .badges { display: flex; gap: 1.5rem; }
+  .badge {
+    display: flex; align-items: center; gap: .5rem;
+    padding: .35rem 1rem; border-radius: 20px;
+    border: 1px solid #252545; font-size: .85rem;
+    opacity: .4; transition: opacity .3s, box-shadow .3s;
+  }
+  .badge.active { opacity: 1; }
+  .badge .sym { font-size: 1.1rem; font-weight: 700; }
+  .badge-x .sym { color: #4fc3f7; }
+  .badge-o .sym { color: #ef5350; }
+  .badge-x.active { border-color: #4fc3f7; box-shadow: 0 0 14px rgba(79,195,247,.25); }
+  .badge-o.active { border-color: #ef5350; box-shadow: 0 0 14px rgba(239,83,80,.25); }
+
+  /* ---- Status ---- */
+  #status {
+    font-size: 1rem; color: #666; min-height: 1.4em; text-align: center;
+    transition: color .3s;
+  }
+  #status.yours  { color: #4fc3f7; }
+  #status.agent  { color: #ef5350; }
+  #status.over   { color: #ffd740; font-size: 1.2rem; font-weight: 700; }
+
+  /* ---- Board ---- */
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 110px);
+    grid-template-rows:    repeat(3, 110px);
+    gap: 8px;
+  }
+  .cell {
+    background: #13132b;
+    border: 1px solid #252545;
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2.8rem; font-weight: 800;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, box-shadow .15s;
+    user-select: none;
+  }
+  .cell.empty:hover {
+    background: #1c1c3a;
+    border-color: #4fc3f7;
+    box-shadow: inset 0 0 18px rgba(79,195,247,.08);
+  }
+  .cell.x { color: #4fc3f7; cursor: default; }
+  .cell.o { color: #ef5350; cursor: default; }
+  .cell.locked { cursor: not-allowed; }
+  .cell.flash  { animation: flash .5s ease; }
+  @keyframes flash {
+    0%, 100% { box-shadow: none; }
+    50%       { box-shadow: 0 0 24px rgba(255,215,64,.6); border-color: #ffd740; }
+  }
+
+  /* ---- Actions (post-game) ---- */
+  #actions { display: none; gap: 1rem; }
+</style>
+</head>
+<body>
+
+<!-- Side-select overlay -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2>Tic-Tac-Toe</h2>
+    <p>Go first as <strong style="color:#4fc3f7">X</strong> or second as <strong style="color:#ef5350">O</strong>?</p>
+    <div class="btn-row">
+      <button class="btn btn-blue" onclick="startGame(true)">First — X</button>
+      <button class="btn btn-ghost" onclick="startGame(false)">Second — O</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <a class="back" href="/">← Menu</a>
+  <h1>Tic-Tac-Toe</h1>
+</header>
+
+<div class="badges">
+  <div class="badge badge-x active" id="badge-x">
+    <span class="sym">X</span><span id="label-x">You</span>
+  </div>
+  <div class="badge badge-o" id="badge-o">
+    <span class="sym">O</span><span id="label-o">Agent</span>
+  </div>
+</div>
+
+<p id="status">Choose your side</p>
+
+<div class="board" id="board">
+  <div class="cell empty" onclick="move(0)"></div>
+  <div class="cell empty" onclick="move(1)"></div>
+  <div class="cell empty" onclick="move(2)"></div>
+  <div class="cell empty" onclick="move(3)"></div>
+  <div class="cell empty" onclick="move(4)"></div>
+  <div class="cell empty" onclick="move(5)"></div>
+  <div class="cell empty" onclick="move(6)"></div>
+  <div class="cell empty" onclick="move(7)"></div>
+  <div class="cell empty" onclick="move(8)"></div>
+</div>
+
+<div id="actions">
+  <button class="btn btn-blue"  id="btn-again" onclick="replay()">Play Again</button>
+  <a      class="btn btn-ghost" href="/">Menu</a>
+</div>
+
+<script>
+  let humanPlayer = 1, humanFirst = true, busy = false, over = false;
+
+  function cells() { return document.querySelectorAll('.cell'); }
+
+  function setStatus(msg, cls) {
+    const el = document.getElementById('status');
+    el.textContent = msg;
+    el.className   = cls || '';
+  }
+
+  function setBadges(activePlayer) {
+    const isXActive = (activePlayer === 1);
+    document.getElementById('badge-x').classList.toggle('active', isXActive);
+    document.getElementById('badge-o').classList.toggle('active', !isXActive);
+  }
+
+  function renderBoard(board, locked) {
+    cells().forEach((c, i) => {
+      const v = board[i];
+      c.className = 'cell';
+      if (v ===  1) { c.textContent = 'X'; c.classList.add('x'); }
+      else if (v === -1) { c.textContent = 'O'; c.classList.add('o'); }
+      else { c.textContent = ''; c.classList.add(locked ? 'locked' : 'empty'); }
+    });
+  }
+
+  function flashCell(idx) {
+    const c = cells()[idx];
+    c.classList.add('flash');
+    c.addEventListener('animationend', () => c.classList.remove('flash'), {once: true});
+  }
+
+  async function startGame(goFirst) {
+    humanFirst = goFirst;
+    document.getElementById('overlay').style.display = 'none';
+    document.getElementById('actions').style.display = 'none';
+    busy = false; over = false;
+
+    const res  = await fetch('/api/ttt/new', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify({human_first: goFirst})});
+    const data = await res.json();
+    humanPlayer = data.human_player;
+
+    // Update labels so user knows which symbol they are
+    if (humanPlayer === 1) {
+      document.getElementById('label-x').textContent = 'You';
+      document.getElementById('label-o').textContent = 'Agent';
+    } else {
+      document.getElementById('label-x').textContent = 'Agent';
+      document.getElementById('label-o').textContent = 'You';
+    }
+
+    renderBoard(data.board, false);
+
+    if (data.agent_action !== null) {
+      setTimeout(() => flashCell(data.agent_action), 100);
+    }
+
+    setBadges(humanPlayer);
+    setStatus('Your turn', 'yours');
+  }
+
+  function replay() { startGame(humanFirst); }
+
+  async function move(idx) {
+    if (busy || over) return;
+    const c = cells()[idx];
+    if (!c.classList.contains('empty')) return;
+
+    busy = true;
+    renderBoard(Array.from(cells()).map(x => x.classList.contains('x') ? 1 : x.classList.contains('o') ? -1 : 0), true);
+
+    const res  = await fetch('/api/ttt/move', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify({action: idx})});
+    const data = await res.json();
+
+    if (data.error) { busy = false; renderBoard(Array.from(cells()).map(x => x.classList.contains('x') ? 1 : x.classList.contains('o') ? -1 : 0), false); return; }
+
+    if (data.done && data.agent_action === null) {
+      // Human won immediately
+      renderBoard(data.board, true);
+      endGame(data.winner, data.human_player);
+      return;
+    }
+
+    // Show human move, then reveal agent move after short delay
+    renderBoard(data.board, true);
+    setBadges(-humanPlayer);
+    setStatus('Agent is thinking…', 'agent');
+
+    setTimeout(() => {
+      if (data.agent_action !== null) flashCell(data.agent_action);
+      renderBoard(data.board, data.done);
+      if (data.done) {
+        endGame(data.winner, data.human_player);
+      } else {
+        setBadges(humanPlayer);
+        setStatus('Your turn', 'yours');
+        busy = false;
+      }
+    }, 500);
+  }
+
+  function endGame(winner, hp) {
+    over = true; busy = false;
+    if      (winner === hp) setStatus('You win! 🎉', 'over');
+    else if (winner !== 0)  setStatus('Agent wins!', 'over');
+    else                    setStatus("It's a draw!", 'over');
+    document.getElementById('actions').style.display = 'flex';
+  }
+</script>
+</body>
+</html>

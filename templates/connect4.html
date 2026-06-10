@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Connect 4 · RL Game Arena</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0d0d1a;
+    color: #e0e0e0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.2rem;
+  }
+
+  /* ---- Overlay ---- */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(5,5,20,.88);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 50; backdrop-filter: blur(4px);
+  }
+  .modal {
+    background: #13132b; border: 1px solid #2a2a50;
+    border-radius: 20px; padding: 3rem 3.5rem;
+    text-align: center; max-width: 380px; width: 90%;
+  }
+  .modal h2 { font-size: 1.7rem; margin-bottom: .4rem; }
+  .modal p  { color: #666; margin-bottom: 2rem; font-size: .9rem; }
+  .btn-row  { display: flex; gap: 1rem; justify-content: center; }
+
+  /* ---- Buttons ---- */
+  .btn {
+    padding: .65rem 1.6rem; border: none; border-radius: 10px;
+    cursor: pointer; font-size: .95rem; font-weight: 600;
+    transition: transform .15s, box-shadow .15s;
+    text-decoration: none; display: inline-block;
+  }
+  .btn-yellow { background: linear-gradient(135deg, #ffd740, #ffa000); color: #000; }
+  .btn-yellow:hover { transform: translateY(-2px); box-shadow: 0 4px 18px rgba(255,215,64,.35); }
+  .btn-ghost  { background: #1e1e3a; color: #aaa; border: 1px solid #2a2a4a; }
+  .btn-ghost:hover { background: #2a2a4a; color: #ddd; }
+
+  /* ---- Header ---- */
+  header { display: flex; align-items: center; gap: .8rem; width: 100%; max-width: 500px; }
+  header h1 { font-size: 1.5rem; flex: 1; }
+  .back { color: #555; text-decoration: none; font-size: .85rem; }
+  .back:hover { color: #ffd740; }
+
+  /* ---- Badges ---- */
+  .badges { display: flex; gap: 1.5rem; }
+  .badge {
+    display: flex; align-items: center; gap: .5rem;
+    padding: .35rem 1rem; border-radius: 20px;
+    border: 1px solid #252545; font-size: .85rem;
+    opacity: .4; transition: opacity .3s, box-shadow .3s;
+  }
+  .badge.active { opacity: 1; }
+  .badge .dot { width: 14px; height: 14px; border-radius: 50%; }
+  .badge-p1 .dot { background: #ffd740; }
+  .badge-p2 .dot { background: #ff5252; }
+  .badge-p1.active { border-color: #ffd740; box-shadow: 0 0 14px rgba(255,215,64,.25); }
+  .badge-p2.active { border-color: #ff5252; box-shadow: 0 0 14px rgba(255,82,82,.25); }
+
+  /* ---- Status ---- */
+  #status {
+    font-size: 1rem; color: #666; min-height: 1.4em; text-align: center;
+    transition: color .3s;
+  }
+  #status.yours { color: #ffd740; }
+  #status.agent { color: #ff5252; }
+  #status.over  { color: #fff; font-size: 1.2rem; font-weight: 700; }
+
+  /* ---- Board wrapper ---- */
+  .board-wrap { position: relative; }
+
+  /* Column drop buttons (invisible overlays above each column) */
+  .col-btns {
+    display: flex;
+    margin-bottom: 6px;
+  }
+  .col-btn {
+    width: 60px; height: 28px;
+    background: none; border: none;
+    color: #555; font-size: .8rem; cursor: pointer;
+    border-radius: 6px;
+    transition: background .15s, color .15s;
+  }
+  .col-btn:hover { background: rgba(255,215,64,.12); color: #ffd740; }
+  .col-btn.locked { cursor: not-allowed; color: #333; }
+
+  /* The grid */
+  .board {
+    background: #0a0a20;
+    border: 2px solid #1e1e40;
+    border-radius: 16px;
+    padding: 10px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .board-row { display: flex; gap: 6px; }
+
+  .slot {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    background: #13132b;
+    border: 1px solid #1e1e40;
+    transition: background .25s;
+    position: relative;
+    overflow: hidden;
+  }
+  .slot.p1 { background: #ffd740; box-shadow: 0 0 10px rgba(255,215,64,.4); }
+  .slot.p2 { background: #ff5252; box-shadow: 0 0 10px rgba(255,82,82,.4); }
+  .slot.col-hover { border-color: #ffd740; }
+
+  /* Drop animation */
+  @keyframes drop {
+    from { transform: translateY(-400px); }
+    to   { transform: translateY(0); }
+  }
+  .slot.dropping { animation: drop .3s cubic-bezier(.25, 1.1, .5, 1) forwards; }
+
+  /* ---- Actions ---- */
+  #actions { display: none; gap: 1rem; }
+</style>
+</head>
+<body>
+
+<!-- Side-select overlay -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2>Connect 4</h2>
+    <p>Go first as <strong style="color:#ffd740">Yellow ●</strong> or second as <strong style="color:#ff5252">Red ●</strong>?</p>
+    <div class="btn-row">
+      <button class="btn btn-yellow" onclick="startGame(true)">First — Yellow</button>
+      <button class="btn btn-ghost"  onclick="startGame(false)">Second — Red</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <a class="back" href="/">← Menu</a>
+  <h1>Connect 4</h1>
+</header>
+
+<div class="badges">
+  <div class="badge badge-p1 active" id="badge-p1">
+    <span class="dot"></span><span id="label-p1">You</span>
+  </div>
+  <div class="badge badge-p2" id="badge-p2">
+    <span class="dot"></span><span id="label-p2">Agent</span>
+  </div>
+</div>
+
+<p id="status">Choose your side</p>
+
+<div class="board-wrap">
+  <!-- column drop buttons -->
+  <div class="col-btns" id="col-btns">
+    <button class="col-btn" onclick="drop(0)">▼</button>
+    <button class="col-btn" onclick="drop(1)">▼</button>
+    <button class="col-btn" onclick="drop(2)">▼</button>
+    <button class="col-btn" onclick="drop(3)">▼</button>
+    <button class="col-btn" onclick="drop(4)">▼</button>
+    <button class="col-btn" onclick="drop(5)">▼</button>
+    <button class="col-btn" onclick="drop(6)">▼</button>
+  </div>
+
+  <!-- 6×7 grid -->
+  <div class="board" id="board">
+    <!-- rows built by JS -->
+  </div>
+</div>
+
+<div id="actions">
+  <button class="btn btn-yellow" onclick="replay()">Play Again</button>
+  <a      class="btn btn-ghost"  href="/">Menu</a>
+</div>
+
+<script>
+  const ROWS = 6, COLS = 7;
+  let humanPlayer = 1, humanFirst = true, busy = false, over = false;
+  let boardData = Array.from({length: ROWS}, () => Array(COLS).fill(0));
+
+  // Build grid once
+  const boardEl = document.getElementById('board');
+  for (let r = 0; r < ROWS; r++) {
+    const row = document.createElement('div');
+    row.className = 'board-row';
+    for (let c = 0; c < COLS; c++) {
+      const s = document.createElement('div');
+      s.className = 'slot';
+      s.id = `s${r}_${c}`;
+      row.appendChild(s);
+    }
+    boardEl.appendChild(row);
+  }
+
+  // Column hover highlight
+  document.querySelectorAll('.col-btn').forEach((btn, c) => {
+    btn.addEventListener('mouseenter', () => {
+      for (let r = 0; r < ROWS; r++) document.getElementById(`s${r}_${c}`).classList.add('col-hover');
+    });
+    btn.addEventListener('mouseleave', () => {
+      for (let r = 0; r < ROWS; r++) document.getElementById(`s${r}_${c}`).classList.remove('col-hover');
+    });
+  });
+
+  function setStatus(msg, cls) {
+    const el = document.getElementById('status');
+    el.textContent = msg; el.className = cls || '';
+  }
+
+  function setBadges(activePlayer) {
+    document.getElementById('badge-p1').classList.toggle('active', activePlayer === 1);
+    document.getElementById('badge-p2').classList.toggle('active', activePlayer === -1);
+  }
+
+  function renderBoard(data, locked) {
+    boardData = data;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const s = document.getElementById(`s${r}_${c}`);
+        s.className = 'slot';
+        if (data[r][c] ===  1) s.classList.add('p1');
+        if (data[r][c] === -1) s.classList.add('p2');
+      }
+    }
+    lockButtons(locked);
+  }
+
+  function lockButtons(locked) {
+    document.querySelectorAll('.col-btn').forEach(b => {
+      b.classList.toggle('locked', locked);
+      b.disabled = locked;
+    });
+  }
+
+  function animateDrop(col, player, board) {
+    // Find the row the piece landed in
+    let landRow = -1;
+    for (let r = ROWS - 1; r >= 0; r--) {
+      if (board[r][col] !== 0 && (r === ROWS - 1 || board[r + 1][col] !== 0)) {
+        landRow = r; break;
+      }
+    }
+    if (landRow === -1) return;
+    const s = document.getElementById(`s${landRow}_${col}`);
+    s.classList.add(player === 1 ? 'p1' : 'p2', 'dropping');
+    s.addEventListener('animationend', () => s.classList.remove('dropping'), {once: true});
+  }
+
+  async function startGame(goFirst) {
+    humanFirst = goFirst;
+    document.getElementById('overlay').style.display = 'none';
+    document.getElementById('actions').style.display = 'none';
+    busy = false; over = false;
+
+    const res  = await fetch('/api/c4/new', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify({human_first: goFirst})});
+    const data = await res.json();
+    humanPlayer = data.human_player;
+
+    if (humanPlayer === 1) {
+      document.getElementById('label-p1').textContent = 'You';
+      document.getElementById('label-p2').textContent = 'Agent';
+    } else {
+      document.getElementById('label-p1').textContent = 'Agent';
+      document.getElementById('label-p2').textContent = 'You';
+    }
+
+    renderBoard(data.board, false);
+
+    if (data.agent_col !== null) {
+      setTimeout(() => animateDrop(data.agent_col, -humanPlayer, data.board), 100);
+    }
+
+    setBadges(humanPlayer);
+    setStatus('Your turn', 'yours');
+  }
+
+  function replay() { startGame(humanFirst); }
+
+  async function drop(col) {
+    if (busy || over) return;
+    // Check column not full
+    if (boardData[0][col] !== 0) return;
+
+    busy = true;
+    lockButtons(true);
+
+    const res  = await fetch('/api/c4/move', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify({col})});
+    const data = await res.json();
+
+    if (data.error) { busy = false; lockButtons(false); return; }
+
+    // Animate human drop
+    animateDrop(col, humanPlayer, data.board);
+    renderBoard(data.board, true);
+
+    if (data.done && data.agent_col === null) {
+      setTimeout(() => endGame(data.winner, humanPlayer), 350);
+      return;
+    }
+
+    // Pause then show agent move
+    setBadges(-humanPlayer);
+    setStatus('Agent is thinking…', 'agent');
+
+    setTimeout(() => {
+      if (data.agent_col !== null) {
+        animateDrop(data.agent_col, -humanPlayer, data.board);
+        renderBoard(data.board, data.done);
+      }
+
+      if (data.done) {
+        setTimeout(() => endGame(data.winner, humanPlayer), 350);
+      } else {
+        setBadges(humanPlayer);
+        setStatus('Your turn', 'yours');
+        busy = false;
+        lockButtons(false);
+      }
+    }, 600);
+  }
+
+  function endGame(winner, hp) {
+    over = true; busy = false;
+    lockButtons(true);
+    if      (winner === hp) setStatus('You win! 🎉', 'over');
+    else if (winner !== 0)  setStatus('Agent wins!', 'over');
+    else                    setStatus("It's a draw!", 'over');
+    document.getElementById('actions').style.display = 'flex';
+  }
+</script>
+</body>
+</html>
